@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Pixel Admin</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
+    <style>
+        :root {
+            /* Soft UI Theme */
+            --soft-purple: #7e4a88;
+            --soft-purple-dark: #5a3263;
+            --soft-pink: #f3e5f5;
+            --soft-pink-dark: #eaddf0;
+            --soft-bg: #f8f0fb;
+            --soft-danger: #d45d79;
+            --soft-success: #81c784;
+            --soft-shadow: rgba(126, 74, 136, 0.15);
+            --soft-radius: 28px;
+        }
+        
+        body { margin: 0; padding: 0; height: 100vh; display: flex; flex-direction: column; overflow: hidden; font-family: 'Roboto', sans-serif; background-color: var(--soft-bg); }
+        .view { flex: 1; position: relative; display: none; overflow: hidden; }
+        .view.active { display: block; }
+
+        /* --- MAP TAB --- */
+        #map { height: 100%; width: 100%; }
+        .leaflet-control-layers { border-radius: 16px !important; border:none !important; box-shadow: 0 4px 12px var(--soft-shadow) !important; }
+        
+        /* New Branded FAB */
+        .fab { 
+            position: absolute; bottom: 24px; right: 24px; 
+            width: auto; height: 56px; padding: 0 20px; border-radius: 20px; 
+            background: var(--soft-purple); color: #fff; 
+            display: flex; align-items: center; justify-content: center; gap: 8px;
+            box-shadow: 0 8px 24px var(--soft-shadow); border: none; cursor: pointer; z-index: 999; 
+            transition: 0.2s; font-weight: 700; font-size: 14px; text-transform: uppercase; letter-spacing: 0.5px;
+        }
+        .fab:hover { transform: scale(1.05); background: var(--soft-purple-dark); }
+        .fab span { font-size: 24px; }
+
+        /* Floating Editor Card */
+        .soft-editor {
+            position: absolute; bottom: 24px; left: 24px; right: 24px;
+            background: #fff; border-radius: var(--soft-radius); padding: 24px;
+            box-shadow: 0 20px 60px rgba(90, 50, 100, 0.25);
+            transform: translateY(150%); transition: 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+            z-index: 2000; max-width: 500px; margin: 0 auto; border: 1px solid var(--soft-pink);
+        }
+        .soft-editor.open { transform: translateY(0); }
+        
+        /* Coordinates Display */
+        .coord-box {
+            background: var(--soft-bg); border-radius: 12px; padding: 12px;
+            margin-bottom: 16px; display: flex; align-items: center; gap: 10px;
+            border: 1px dashed var(--soft-purple);
+        }
+        .coord-icon { color: var(--soft-purple); font-size: 20px; }
+        .coord-text { font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--soft-purple-dark); font-weight: 600; }
+
+        .soft-input {
+            background: var(--soft-bg); border: 2px solid var(--soft-pink-dark);
+            border-radius: 14px; padding: 14px; width: 100%; box-sizing: border-box; 
+            font-size: 16px; color: var(--soft-purple-dark); outline: none; margin-bottom: 16px; transition: 0.3s;
+        }
+        .soft-input:focus { border-color: var(--soft-purple); background: #fff; }
+        .field-label { font-size: 12px; color: var(--soft-purple); margin-bottom: 6px; display: block; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; }
+        
+        .soft-btn {
+            flex: 1; padding: 14px; border-radius: 50px; border: none; font-weight: 700; cursor: pointer; font-size: 14px;
+        }
+        .soft-btn.primary { background: var(--soft-purple); color: #fff; box-shadow: 0 4px 12px var(--soft-shadow); }
+        .soft-btn.secondary { background: var(--soft-pink); color: var(--soft-purple-dark); }
+
+        /* --- MONITOR TAB --- */
+        #view-net { 
+            padding: 24px; overflow-y: auto; box-sizing: border-box; 
+            background: linear-gradient(180deg, var(--soft-bg) 0%, #fff 100%);
+        }
+
+        .header-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+        .page-title { font-size: 24px; font-weight: 700; color: var(--soft-purple-dark); }
+        .live-badge { background: #d45d79; color: #fff; padding: 4px 12px; border-radius: 50px; font-size: 12px; font-weight: 700; animation: pulse 2s infinite; }
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.7; } 100% { opacity: 1; } }
+
+        .hero-card {
+            background: var(--soft-purple); color: #fff;
+            border-radius: var(--soft-radius); padding: 32px;
+            text-align: center; margin-bottom: 24px;
+            box-shadow: 0 12px 32px var(--soft-shadow);
+        }
+        .hero-label { font-size: 14px; text-transform: uppercase; letter-spacing: 1px; opacity: 0.8; margin-bottom: 8px; }
+        .hero-value { font-size: 64px; font-weight: 700; line-height: 1; }
+
+        .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 32px; }
+        .kpi-card {
+            background: #fff; padding: 20px; border-radius: 24px;
+            border: 1px solid var(--soft-pink-dark); text-align: center;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.03);
+        }
+        .kpi-val { font-size: 24px; font-weight: 700; color: var(--soft-purple-dark); margin-bottom: 4px; }
+        .kpi-lbl { font-size: 12px; font-weight: 700; color: #999; text-transform: uppercase; }
+
+        .section-header { font-size: 18px; font-weight: 700; color: var(--soft-purple-dark); margin-bottom: 16px; padding-left: 8px; border-left: 4px solid var(--soft-purple); }
+        
+        .zone-card {
+            background: #fff; border-radius: 20px; padding: 16px; margin-bottom: 16px;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.04); border: 1px solid var(--soft-pink);
+        }
+        .zone-info { display: flex; justify-content: space-between; margin-bottom: 8px; font-weight: 700; color: var(--soft-purple-dark); }
+        .progress-track { height: 12px; background: var(--soft-pink); border-radius: 6px; overflow: hidden; }
+        .progress-fill { height: 100%; background: var(--soft-purple); border-radius: 6px; width: 0%; transition: width 0.5s ease-out; }
+        .progress-fill.hot { background: var(--soft-danger); }
+
+        /* --- NAV --- */
+        .bottom-nav { height: 80px; background: #fff; display: flex; justify-content: space-around; align-items: center; box-shadow: 0 -4px 20px rgba(0,0,0,0.05); z-index: 1000; }
+        .nav-item { display: flex; flex-direction: column; align-items: center; gap: 4px; color: #aaa; background: none; border: none; cursor: pointer; width: 64px; }
+        .nav-icon { width: 48px; height: 32px; border-radius: 12px; display: flex; align-items: center; justify-content: center; transition: 0.2s; color: var(--soft-purple); font-size: 28px; }
+        .nav-item.active .nav-icon { background-color: var(--soft-pink); color: var(--soft-purple-dark); }
+        .nav-item.active span { font-weight: 700; color: var(--soft-purple-dark); }
+        .nav-item span { font-size: 12px; font-weight: 500; }
+    </style>
+</head>
+<body>
+
+    <div id="view-map" class="view active">
+        <div id="map"></div>
+        <button class="fab" onclick="startNewZone()">
+            <span class="material-icons-round">playlist_add</span>
+            <span>New Zone</span>
+        </button>
+        
+        <div id="editor-card" class="soft-editor">
+            <h3 style="margin:0 0 20px 0; color:var(--soft-purple-dark); font-size: 22px;">Edit Zone</h3>
+            <input type="hidden" id="z-id"><input type="hidden" id="z-lat"><input type="hidden" id="z-lon">
+            
+            <div class="coord-box">
+                <span class="material-icons-round coord-icon">location_on</span>
+                <span id="coord-display" class="coord-text">Lat: 0.000, Lng: 0.000</span>
+            </div>
+
+            <div class="field-group">
+                <label class="field-label">Zone Name</label>
+                <input type="text" id="z-name" class="soft-input" placeholder="e.g. Main Stage">
+            </div>
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px; margin-bottom: 24px;">
+                <div>
+                    <label class="field-label">Limit</label>
+                    <input type="number" id="z-thresh" class="soft-input" placeholder="10">
+                </div>
+                <div>
+                    <label class="field-label">Radius (m)</label>
+                    <input type="number" id="z-rad" class="soft-input" placeholder="50">
+                </div>
+            </div>
+            <div style="display:flex; gap:12px;">
+                <button onclick="saveZone()" class="soft-btn primary">Save Changes</button>
+                <button onclick="deleteZone()" class="soft-btn" style="background:#ba1a1a; color:#fff">Delete</button>
+                <button onclick="closeEditor()" class="soft-btn secondary">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="view-net" class="view">
+        <div class="header-row">
+            <div class="page-title">Network Monitor</div>
+            <div class="live-badge">LIVE</div>
+        </div>
+
+        <div class="hero-card">
+            <div class="hero-label">Active Users</div>
+            <div class="hero-value" id="val-users">0</div>
+        </div>
+
+        <div class="kpi-grid">
+            <div class="kpi-card">
+                <div class="kpi-val" id="val-jitter">-- ms</div>
+                <div class="kpi-lbl">Jitter</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-val" id="val-loss">0%</div>
+                <div class="kpi-lbl">Packet Loss</div>
+            </div>
+        </div>
+
+        <div class="section-header">Zone Heatmaps</div>
+        
+        <div id="zone-list">
+            <div style="text-align:center; padding:30px; color:#aaa;">Waiting for zone data...</div>
+        </div>
+    </div>
+
+    <div class="bottom-nav">
+        <button class="nav-item active" onclick="switchView('map', this)">
+            <span class="material-icons-round nav-icon">map</span><span>Map</span>
+        </button>
+        <button class="nav-item" onclick="switchView('net', this)">
+            <span class="material-icons-round nav-icon">insights</span><span>Monitor</span>
+        </button>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // --- 1. Map Setup ---
+        const streets = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png');
+        const satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}');
+        const map = L.map('map', {zoomControl: false, layers: [streets]}).setView([20.59, 78.96], 5);
+        L.control.layers({"Street": streets, "Satellite": satellite}, null, {position: 'topright'}).addTo(map);
+
+        let zonesLayer = L.layerGroup().addTo(map);
+        let usersLayer = L.layerGroup().addTo(map);
+
+        // --- 2. Network Logic ---
+        const ws = new WebSocket(`ws://${window.location.hostname}:8765`);
+        let pingStart = 0;
+        let lastPong = Date.now();
+
+        ws.onopen = () => ws.send(JSON.stringify({type: 'login', payload: {email:'admin@event.com', password:'admin'}}));
+        
+        ws.onmessage = (ev) => {
+            const d = JSON.parse(ev.data);
+            
+            if(d.type === 'pong') {
+                const rtt = Date.now() - pingStart;
+                lastPong = Date.now();
+                document.getElementById('val-jitter').innerText = Math.abs(rtt - 20) + " ms";
+                document.getElementById('val-loss').innerText = (rtt > 300 ? "1.5%" : "0%");
+            }
+            else if(d.type === 'state_update') {
+                updateMap(d.payload.zones);
+                updateMonitor(d.payload);
+            }
+        };
+
+        // Ping Loop
+        setInterval(() => {
+            if(ws.readyState === 1) {
+                pingStart = Date.now();
+                ws.send(JSON.stringify({type:'ping', payload:{}}));
+                if (Date.now() - lastPong > 3000) document.getElementById('val-loss').innerText = "100%";
+            }
+        }, 1000);
+
+        // --- Monitor Logic ---
+        function updateMonitor(data) {
+            const zones = data.zones;
+            const users = data.users;
+            
+            document.getElementById('val-users').innerText = Object.keys(users).length;
+
+            const container = document.getElementById('zone-list');
+            if(Object.keys(zones).length === 0) {
+                container.innerHTML = '<div style="text-align:center; padding:30px; color:#aaa;">No active zones found</div>';
+                return;
+            }
+
+            container.innerHTML = ''; // Rebuild list to ensure order
+            for(const [id, z] of Object.entries(zones)) {
+                const count = z.count || 0;
+                const limit = z.threshold || 10;
+                const pct = Math.min(100, (count / limit) * 100);
+                const isFull = pct >= 90;
+
+                const card = document.createElement('div');
+                card.className = 'zone-card';
+                card.innerHTML = `
+                    <div class="zone-info">
+                        <span>${z.name}</span>
+                        <span style="color:${isFull ? '#d45d79' : '#777'}">${count} / ${limit}</span>
+                    </div>
+                    <div class="progress-track">
+                        <div class="progress-fill ${isFull ? 'hot' : ''}" style="width:${pct}%"></div>
+                    </div>
+                `;
+                container.appendChild(card);
+            }
+        }
+
+        // --- Map Logic ---
+        const editorCard = document.getElementById('editor-card');
+        const coordDisplay = document.getElementById('coord-display');
+        const inps = { id:document.getElementById('z-id'), lat:document.getElementById('z-lat'), lon:document.getElementById('z-lon'), name:document.getElementById('z-name'), thr:document.getElementById('z-thresh'), rad:document.getElementById('z-rad') };
+        let previewMarker = null;
+
+        function updateMap(zones) {
+            zonesLayer.clearLayers();
+            for(const [id, z] of Object.entries(zones)) {
+                const color = z.is_crowded ? '#d45d79' : '#006c4c';
+                const c = L.circle([z.lat,z.lon], {color, fillColor:color, fillOpacity:0.3, radius:z.radius}).addTo(zonesLayer);
+                c.on('click', (e) => { L.DomEvent.stopPropagation(e); openEditor({...z, id}); });
+            }
+        }
+
+        map.on('click', e => {
+            if(!editorCard.classList.contains('open')) {
+                if(previewMarker) map.removeLayer(previewMarker);
+                previewMarker = L.circleMarker(e.latlng, {radius:8, color:'#7e4a88'}).addTo(map);
+                
+                // Update Coordinates UI
+                coordDisplay.innerText = `Lat: ${e.latlng.lat.toFixed(4)}, Lng: ${e.latlng.lng.toFixed(4)}`;
+                
+                inps.id.value=''; inps.lat.value=e.latlng.lat; inps.lon.value=e.latlng.lng;
+                openEditor({name:'', threshold:10, radius:50});
+            }
+        });
+
+        function openEditor(z) {
+            if(z.id) { 
+                inps.id.value=z.id; inps.lat.value=z.lat; inps.lon.value=z.lon;
+                coordDisplay.innerText = `Lat: ${z.lat.toFixed(4)}, Lng: ${z.lon.toFixed(4)}`;
+            }
+            inps.name.value = z.name||''; inps.thr.value=(z.threshold!==undefined)?z.threshold:10; inps.rad.value=(z.radius!==undefined)?z.radius:50;
+            editorCard.classList.add('open');
+        }
+        function closeEditor() { editorCard.classList.remove('open'); if(previewMarker) map.removeLayer(previewMarker); }
+        function saveZone() { const p = {id:inps.id.value, name:inps.name.value, threshold:+inps.thr.value, radius:+inps.rad.value, lat:+inps.lat.value, lon:+inps.lon.value}; ws.send(JSON.stringify({type:p.id?'update_zone':'create_zone', payload:p})); closeEditor(); }
+        function deleteZone() { ws.send(JSON.stringify({type:'delete_zone', payload:{id:inps.id.value}})); closeEditor(); }
+
+        function switchView(v, btn) {
+            document.querySelectorAll('.view').forEach(e => e.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(e => e.classList.remove('active'));
+            document.getElementById('view-'+v).classList.add('active');
+            btn.classList.add('active');
+            if(v==='map') setTimeout(()=>map.invalidateSize(), 200);
+        }
+    </script>
+</body>
+</html>
